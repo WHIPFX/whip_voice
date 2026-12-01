@@ -177,7 +177,7 @@ window.VoiceFx = (() => {
 
     /** BREAKING UP: now and then the sound drops out for a moment, more often the weaker the line, and
      *  static fills exactly that gap (the voice closes and the static opens at the same instant, and
-     *  the static never plays over the voice: Josh, 29 Sep 2026). `st` is the block's state. */
+     *  the static never plays over the voice). `st` is the block's state. */
     function dropouts(c, st) {
         clearInterval(st.dropTimer);
         st.dropTimer = setInterval(() => {
@@ -434,8 +434,8 @@ window.VoiceFx = (() => {
         //   voice ─▶ band ─▶ mid peak ─▶ drive + crush ─▶ make-up ─▶ dropouts ─▶ level ────┐
         //   static (made here) ─▶ band ─▶ static gate ───────────────────────────────────┴─▶ out
         //
-        // GARBLED AS IT BREAKS UP (Josh, 29 Sep 2026), from the first dropouts on, three things
-        // together so it holds for a loud microphone and a quiet one alike (no pitch: Josh):
+        // GARBLED AS IT BREAKS UP, from the first dropouts on, three things
+        // together so it holds for a loud microphone and a quiet one alike (the pitch is left alone):
         //   band   the sound narrows (300-3000 Hz clear, to 700-1800 Hz)
         //   drive  loud sound is clipped harder
         //   crush  rounded to fewer steps: a gritty, digital edge

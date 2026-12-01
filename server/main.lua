@@ -98,8 +98,8 @@ local function RegisterWithWhip()
     -- speaker on or off (server/radio.lua). 'id' refuses anything but a whole number in range, never
     -- rounds it. Refused here (too fast, bad values): the radio is told how it really stands.
     --
-    -- NOT WHILE DOWN (Josh, 16 Oct 2026: "you shouldn't be able to use it, speak to it, or change settings whilst
-    -- dead, but you can still hear people"). These took a dead player (whileDead); now whip refuses them, as it
+    -- NOT WHILE DOWN: a dead player cannot use the radio, talk into it or change its settings, but still hears people.
+    -- These took a dead player (whileDead); now whip refuses them, as it
     -- refuses using the item (which opens the radio), and the radio is told how it stands. A radio left on stays on
     -- and plays — on speaker too — and its owner cannot talk on it (Config.DeadCanTalk; server/hearing.lua).
     core:RegisterUseHandler('radio', function(source) return Radio.use(source) end)

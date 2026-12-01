@@ -45,7 +45,7 @@ local STICKY = 1.5         -- dB head start for the opening a voice already come
 local ALONE = 0.02         -- outdoors, a way round or the wall with less than this share of the sound: not heard by it
 -- FAR OFF, HEARD FROM NEARER ITS OWN WAY. Round a corner the sound comes from the corner, and close by that is right (a
 -- speaker up an alley is heard from the alley's mouth). Far off many ways bring it, and a sound heard from a corner well
--- away from where the speaker plainly is sounds wrong (Josh, 14 Nov 2026): from LEAN_FROM metres on, where it is heard
+-- away from where the speaker plainly is sounds wrong: from LEAN_FROM metres on, where it is heard
 -- from is turned towards the speaker itself, up to LEAN_MOST of the way from LEAN_FULL. A corner right behind the
 -- listener, the speaker ahead, is not turned (either way round would do, and it would flick between them).
 local LEAN_FROM, LEAN_FULL, LEAN_MOST = 20, 80, 0.5

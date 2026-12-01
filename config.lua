@@ -146,10 +146,10 @@ Config.Quality = {
     bitrateKbps = 64,
 
     -- Microphone clean-up, done by the player's own game (true = on):
-    noiseSuppression = true,    -- removes fans, keyboards and background hum (on: Josh, 27 Oct 2026). Only the
+    noiseSuppression = true,    -- removes fans, keyboards and background hum. Only the
                                 -- default: each player can switch it off in the pause menu's Server Settings
                                 -- ("Background noise suppression").
-    autoGain         = false,   -- evens out quiet and loud talkers (off: Josh, 29 Sep 2026)
+    autoGain         = false,   -- evens out quiet and loud talkers
     echoCancellation = false,   -- off: it cannot remove our 3D voices anyway, and it muddies the sound
 
     -- Resends a copy of each piece of voice, so a lost packet does not become a gap. Costs about

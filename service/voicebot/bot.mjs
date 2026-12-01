@@ -377,7 +377,7 @@ async function startCall(b) {
 /** Play its recording. Another play while this one is under way cuts it off (its `gen` moves on).
  *  ONE FEEDS THE SOURCE AT A TIME. The cut one's queued audio is dropped at once (clearQueue), and the new one
  *  starts when the cut one has stopped feeding: two captureFrame loops on one source at once is the RtcError
- *  "InvalidState - failed to capture frame", which ended the call, so the new line never played (Josh, 27 Oct:
+ *  "InvalidState - failed to capture frame", which ended the call, so the new line never played (as when
  *  aiming at Dundee while he was still talking).
  *
  *  opts.loop: from the start again at the end, until stopped (a speaker's song). opts.fadeIn: ms from silence to full
