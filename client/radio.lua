@@ -38,7 +38,7 @@ function RadioSetVolume(level)
     SendNUIMessage({ action = 'radioVolume', level = RadioVolume / 100 })
 end
 
--- THE PAUSE MENU'S SERVER SETTINGS (whip_core client/player_prefs.lua; Josh, 10 Oct 2026): the knob's volume on a
+-- THE PAUSE MENU'S SERVER SETTINGS (whip_core client/player_prefs.lua): the knob's volume on a
 -- slider too. The value stays this resource's; the page reads and changes it through here.
 Whip.playerSetting({
     key = 'voice.radioVolume', group = 'Chat & voice', type = 'slider', label = 'Radio volume',

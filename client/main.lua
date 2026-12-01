@@ -300,7 +300,7 @@ RegisterCommand('voicevolume', function(_, args)
     Whip.core:Notify(('Voice volume: %d%%'):format(volume), 'success')
 end, false)
 
--- THE PAUSE MENU'S SERVER SETTINGS (whip_core client/player_prefs.lua; Josh, 10 Oct 2026): the same volume as
+-- THE PAUSE MENU'S SERVER SETTINGS (whip_core client/player_prefs.lua): the same volume as
 -- /voicevolume, on a slider. The value stays this resource's (its KVP); the page reads and changes it through here.
 Whip.playerSetting({
     key = 'voice.volume', group = 'Chat & voice', type = 'slider', label = 'Voice volume',

@@ -12,14 +12,14 @@
      are this CSS only; the radio follows. Seen only while open and sliding away (walkie-shown, from
      js/walkie.js), and only takes clicks while open. Hidden by visibility, not display: its size must
      not change, or the radio would resize its drawing each time.
-     81.25% of the screen's height (Josh, 4 Oct 2026: the module's 52%, a quarter bigger, then a quarter
+     81.25% of the screen's height (the module's 52%, a quarter bigger, then a quarter
      bigger again). */
   #walkie { position: fixed; right: 2vw; bottom: 0; height: 81.25vh; aspect-ratio: 0.58; display: block;
             touch-action: none; pointer-events: none; visibility: hidden; }
   body.walkie-shown #walkie { visibility: visible; }
   body.walkie-open #walkie { pointer-events: auto; }
 
-  /* ON A CONTROLLER, ITS BUTTONS (Josh, 9 Oct 2026; js/walkie.js padPress): whip's pad hint strip, drawn the
+  /* ON A CONTROLLER, ITS BUTTONS (js/walkie.js padPress): whip's pad hint strip, drawn the
      way whip_core draws its own (html/css/ui.css #pad-hints), with whip_core's Xbox glyphs and font, but
      beside the radio rather than in the middle: centred, it covered the radio on a 4:3 screen. Its right
      edge is the radio's left (2vw + the canvas's 81.25vh x 0.58 = 47.125vh) plus a gap; on a narrow screen

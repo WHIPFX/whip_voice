@@ -127,7 +127,7 @@ function ownBeeps() {
     else ownBeepsTimer = setTimeout(() => { ownBeepsTimer = null; VoiceRadio.setOwnBeeps(!quiet); }, 400);
 }
 
-/** PUT AWAY FOR A WHILE, IT IS LET GO OF (7 Oct 2026, Josh: no performance thrown away). Put away, the
+/** PUT AWAY FOR A WHILE, IT IS LET GO OF (no performance thrown away). Put away, the
  *  module's loop stops by itself (radio3d/radio.js #loop, whip's fix: it ran 60 a second for good), but
  *  the model, its textures, its lighting and its drawing area stay in video memory (~40-55 MB).
  *  dispose() gives that back, with the WebGL context. Opened again within FREE_AFTER_MS it is still
@@ -207,7 +207,7 @@ function close() {
     ownBeeps();
 }
 
-// ---- A CONTROLLER (Josh, 9 Oct 2026; audit 11 CLI-2) -------------------------------------------------------------
+// ---- A CONTROLLER (audit 11 CLI-2) -------------------------------------------------------------------------------
 // The browser cannot read a gamepad inside FiveM, so client/walkie.lua reads the pad and sends its presses here
 // (walkiePad), and they work the radio the way the mouse does: radio.press / radio.turn (the module's whip edits) go
 // through the same code as a click and the scroll wheel, sounds and events and all.

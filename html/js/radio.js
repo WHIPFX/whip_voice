@@ -9,7 +9,7 @@
 // left here is this player's OWN radio:
 //
 //   the talk beeps for their own presses (one short beep as they start talking on the radio, the
-//   two-tone roger beep as they stop: the 3D radio's own, Josh, 4 Oct 2026) — off while the 3D radio
+//   two-tone roger beep as they stop: the 3D radio's own) — off while the 3D radio
 //   is on their screen, which beeps for them itself (setOwnBeeps, html/js/walkie.js);
 //   the radio's volume knob (the walkie): this player's own radio frequencies and these beeps.
 

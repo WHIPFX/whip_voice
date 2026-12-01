@@ -154,8 +154,8 @@ local function isHit(hit) return hit == 1 or hit == true end
 --- round a lamp post). The game is told to pass through the voice's own object instead.
 ---
 --- ANSWERED IN THE SAME CALL, NOT LATER. These rays used to be started without waiting and read on a
---- later pass, 200-500 ms on — and by then the game had thrown every answer away (Josh saw it on
---- /voicedebug, 29 Sep 2026), so walls outdoors never muffled anyone. (Everywhere else whip reads a
+--- later pass, 200-500 ms on — and by then the game had thrown every answer away (it showed on
+--- /voicedebug), so walls outdoors never muffled anyone. (Everywhere else whip reads a
 --- ray's answer at once or on the very next frame.) A short ray answered at once is cheap: one per
 --- talking voice, five times a second.
 local startProbe = StartExpensiveSynchronousShapeTestLosProbe or StartShapeTestLosProbe
@@ -171,7 +171,7 @@ end
 --- Is a ray clear? Answered, and nothing hit, or only the voice's own object.
 ---
 --- THE VOICE'S OWN OBJECT IS NOT IN THE WAY. A speaker's sound comes from the middle of its prop, so the ray ends inside
---- it and always hits it first: every speaker heard outdoors was muffled as if behind a wall (Josh, 14 Nov 2026). Its
+--- it and always hits it first: every speaker heard outdoors was muffled as if behind a wall. Its
 --- own object hit first means nothing stood between.
 local function clearRay(answered, hit, ent, own)
     return answered and (not hit or (own ~= nil and own ~= 0 and ent == own))
@@ -189,8 +189,8 @@ end
 
 -- THE WAY ROUND. Outdoors, one ray between two heads used to decide it, and anything touching that line muffled the
 -- voice as a building's wall does: a post, a low wall in an open car park, as if behind closed doors; and a speaker in
--- the next yard, heard through its gateway, went from muffled to clear and back as you crossed the gateway's line
--- (Josh, 14 Nov 2026). Sound goes round and over things, and how much it is muffled grows with how sharply it bends
+-- the next yard, heard through its gateway, went from muffled to clear and back as you crossed the gateway's
+-- line. Sound goes round and over things, and how much it is muffled grows with how sharply it bends
 -- round them, from nothing. So a blocked line follows the way round:
 --   1. the way found before, while the listener still sees it (Ways.follow: its corner found again from where they
 --      now stand, so walking about changes the sound a little at each step);
@@ -207,14 +207,14 @@ local SEARCH_SQUARES = 120              -- squares a pass's search may look at (
 local SEARCH_FROM = 3.0                 -- a search going on is started again when the listener has moved this far
 -- A KEPT WAY IS ONLY FOR NEAR WHERE IT WAS FOUND. Followed for as long as its corner could be seen, it was kept from
 -- the far side of the voice: walk past a gap and back, and the sound still went out to the corner left behind and
--- back again (152 degrees, from the wrong side), flicking to clear and back each time the straight line grazed a post
--- (Josh, 14 Nov 2026). So it is forgotten once the voice is in sight, followed only within KEEP_MOVE of where it was
+-- back again (152 degrees, from the wrong side), flicking to clear and back each time the straight line grazed a
+-- post. So it is forgotten once the voice is in sight, followed only within KEEP_MOVE of where it was
 -- found, and never when it bends back on itself at the corner the listener sees (SHARP): past those it is looked for
 -- again from where the listener is. (Its bends further on do not count: two right angles round a block are a way, not
 -- a way back, and looking again every pass for such a way left music's second way no search of its own.)
 local KEEP_MOVE = 5.0                   -- metres from where a way was found that it is still followed
 local SHARP = 120                       -- degrees of bend at its first corner past which a followed way is looked for again
--- MUSIC IS HEARD BY TWO WAYS AT ONCE (Josh, 14 Nov 2026: one way can come from one direction only, so when the best way
+-- MUSIC IS HEARD BY TWO WAYS AT ONCE (one way can come from one direction only, so when the best way
 -- moved to another gap the sound jumped from behind to in front). Round a real corner, music also takes the best way
 -- through ANOTHER opening (a search that keeps clear of the first way's corner), and the page plays both from their
 -- own corners, each as loud as its own length and bends make it (html/js/audio.js): walking on, one fades up as the
