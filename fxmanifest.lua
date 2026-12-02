@@ -4,7 +4,7 @@ game 'gta5'
 name 'whip_voice'
 author 'Whippy'
 description 'Voice chat on a voice server of its own: voices placed in 3D, and voice effects'
-version '1.0.0'
+version '1.1.0'
 whip_updates 'WHIPFX/whip_voice'   -- whip_core checks this repository's releases for a newer version
 
 -- voices travel through a voice server (LiveKit); this FiveM server only decides who hears whom
