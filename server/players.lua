@@ -172,8 +172,8 @@ function Voice.seedLoaded()
     local players = Whip.core:GetPlayers({ light = true })
     if type(players) ~= 'table' then return end
     Voice.dead = {}
-    for src, p in pairs(players) do
-        src = tonumber(src) or src
+    for key, p in pairs(players) do
+        local src = tonumber(key) or key
         Voice.loaded[src] = true
         if type(p) == 'table' and p.isDead == true then Voice.dead[src] = true end
     end
