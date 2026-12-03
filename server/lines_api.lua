@@ -98,8 +98,9 @@ end
 --- A player whip_core has a character loaded for (its own record, not whip_voice's: whip_voice may have
 --- just started and not know yet).
 local function loaded(src)
-    src = tonumber(src)
-    if not src or GetPlayerName(src) == nil then return false end
+    src = math.tointeger(tonumber(src))
+    -- 1-65535 only: FiveM's Enhanced server throws from GetPlayerName for any other id (0 among them).
+    if not src or src < 1 or src > 65535 or GetPlayerName(src) == nil then return false end
     local ok, p = pcall(function() return exports.whip_core:GetPlayer(src) end)
     return ok and p ~= nil
 end
