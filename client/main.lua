@@ -345,11 +345,17 @@ Whip.playerSetting({
     end,
 })
 
-AddEventHandler('whip_core:player:loaded', function()
-    -- Loaded rather than at start: the chat resource may start after this one.
+local function chatHelp()
     TriggerEvent('chat:addSuggestion', '/voicevolume', 'How loud other players\' voices are', {
         { name = 'percent', help = '0 to 200 (100 is normal, 0 mutes everyone)' },
     })
+end
+
+AddEventHandler('whip_core:player:loaded', chatHelp)
+
+-- This or the chat starting while a character is already loaded (a whip_core restart), in either order.
+AddEventHandler('onClientResourceStart', function(res)
+    if res == GetCurrentResourceName() or res == 'whip_chat' or res == 'chat' then chatHelp() end
 end)
 
 -- ---- What the page says -----------------------------------------------------------------------
