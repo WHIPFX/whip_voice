@@ -2,7 +2,9 @@
 //   connect {url, token, quality, noiseSuppression, radioKbps, radioStatic, radioDistortion, sound}
 //                                    join the voice room and publish the microphone (muted)
 //   noiseSuppression {on}            the player switched background noise suppression (the microphone is taken again)
-//   talk {on, radio}                 push-to-talk: open or close the microphone (radio: on the radio too)
+//   talk {on, radio}                 open or close the microphone: a talk key, or voice activation (radio: on the
+//                                    radio too)
+//   vad {on, sensitivity}            the player talks by voice activation or not (vad.js), also sent with connect
 //   allow {ids, kbps, radio}         who may hear this player normally, and on the radio (from the server)
 //   hear {add, remove}               which voices to pick up (from the server), and the devices on speaker near
 //                                    this player (speaker: true; see lines.js)
@@ -14,7 +16,7 @@
 //   volume {level} (the people around), radioVolume {level}, callVolume {level} (every other line)
 //   disconnect
 // and hears back through NUI callbacks: state {joined, speaking}, mic {state, detail},
-// talkers {ids, live} (audio.js), disconnected {reason}.
+// talkers {ids, live} (audio.js), vad {on} (vad.js), disconnected {reason}.
 //
 // Nobody can hear this player until the server says who: the "allow nobody" list is sent before the microphone is
 // published, then replaced by the server's list. This page only picks up voices on the server's lists.
@@ -212,6 +214,7 @@
 
     function stopMic() {
         micState = 'none';
+        VoiceVad.use(null);
         if (micStream) for (const t of micStream.getTracks()) t.stop();
         if (radioMic && radioMic.mediaStreamTrack) radioMic.mediaStreamTrack.stop();
         micStream = null;
@@ -251,6 +254,7 @@
         radioKbps = Number(m.radioKbps) || 24;
         VoiceFx.setSchema(m.blocks, m.blockLimits);      // what a sound recipe may be made of
         silentWhenQuiet = q.silentWhenQuiet === true;
+        VoiceVad.set(m.vad);
         VoiceAudio.setFullWithin(m.fullWithin);
         VoiceAudio.setSound(m.sound);
         const r = new LK.Room({ adaptiveStream: false, dynacast: false, webAudioMix: false });
@@ -335,6 +339,7 @@
         if (room !== r) { stopMic(); return; }
         const track = micStream.getAudioTracks()[0];
         watchEnded(track, r);
+        VoiceVad.use(track);
         mic = new LK.LocalAudioTrack(track, undefined, true);
         radioMic = new LK.LocalAudioTrack(track.clone(), undefined, true);
         await mic.mute();                    // silent until push-to-talk
@@ -398,6 +403,7 @@
         // LET GO FIRST. While any track of the microphone still runs (the radio's copy too), Chromium 144+ answers a
         // new ask with the microphone already open, clean-up and all (tested 27 Oct 2026: Chrome 152 does, 103
         // does not). The player is silent for as long as the ask takes.
+        VoiceVad.use(null);
         if (micStream) for (const t of micStream.getTracks()) t.stop();
         if (rm0.mediaStreamTrack) rm0.mediaStreamTrack.stop();
         let stream;
@@ -416,6 +422,7 @@
         micStream = stream;
         micNoise = want;
         watchEnded(track, r);
+        VoiceVad.use(track);
         try {
             await m0.replaceTrack(track, true);
             await rm0.replaceTrack(radioTrack, true);
@@ -599,6 +606,7 @@
             case 'disconnect': disconnect(); break;
             case 'noiseSuppression': noise = m.on !== false; queueSwap(); break;
             case 'talk': setTalk(!!m.on, !!m.radio); break;
+            case 'vad': VoiceVad.set(m); break;
             case 'allow':
                 allow = Array.isArray(m.ids) ? m.ids : [];
                 allowRadio = Array.isArray(m.radio) ? m.radio : [];
@@ -626,6 +634,7 @@
         noise: mic && mic.mediaStreamTrack ? mic.mediaStreamTrack.getSettings().noiseSuppression : null,
         radioNoise: radioMic && radioMic.mediaStreamTrack ? radioMic.mediaStreamTrack.getSettings().noiseSuppression : null,
         micLive: mic && mic.mediaStreamTrack ? mic.mediaStreamTrack.readyState : null,
+        vadOpen: VoiceVad.isOpen(), vadLevel: VoiceVad.level(),
         radioLive: radioMic && radioMic.mediaStreamTrack ? radioMic.mediaStreamTrack.readyState : null });
     // (dev) how much this player's microphone has sent ('voice' or 'radio'): bytes and packets so far.
     window.__whipVoiceSent = async (which) => {

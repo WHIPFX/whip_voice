@@ -29,6 +29,12 @@ Config = {}
 -- The push-to-talk key. Players can change it in GTA's own Settings > Key Bindings > FiveM.
 Config.PushToTalkKey = 'N'
 
+-- Voice activation: each player can choose, in the pause menu's Settings (Server > Chat & voice), to have their
+-- microphone open by itself while they speak instead of while they hold the key, and how easily it opens. The key
+-- still works, and the radio always needs its own key. false: push to talk only, for everyone (the two settings are
+-- not shown).
+Config.VoiceActivation = true
+
 -- How far each voice level carries, in metres. The Z key cycles through them (it is whip_core's
 -- voice-range key). Voices fade smoothly to silence at the edge rather than cutting out.
 Config.Ranges = {
@@ -156,7 +162,7 @@ Config.Quality = {
     -- 20 ms of extra delay. Worth turning on if players complain of choppy voices.
     packetLossProtection = false,
 
-    -- Send nothing at all while the push-to-talk key is up. A quiet microphone otherwise sends a tiny
+    -- Send nothing at all while the microphone is closed. A closed microphone otherwise sends a tiny
     -- "silence" packet about five times a second to everyone connected to it. Turning this on saves
     -- that (about a tenth of the voice server's work with 200 players in one spot, next to nothing in
     -- normal play), but the first word of a press usually arrives 20-40 ms later. Off: speed first.

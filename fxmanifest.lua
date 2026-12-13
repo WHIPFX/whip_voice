@@ -62,6 +62,7 @@ files {
     'html/js/lines.js',         -- voices on a line (a radio frequency, a call)
     'html/js/radio.js',
     'html/js/relay.js',         -- the built-in voice server's signalling, through the game
+    'html/js/vad.js',           -- voice activation: hears the player speaking
     'html/js/voice.js',
     'html/js/walkie.js',
     'html/js/vendor/livekit-client.umd.js',

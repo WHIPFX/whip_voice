@@ -76,11 +76,13 @@ end
 
 -- ---- The HUD, the mic -------------------------------------------------------------------------
 
---- Tell the HUD and the page how the player is talking now, if that changed. Either key opens the
---- microphone for the people near; the radio key also puts them on the radio — while it is on.
+local vadOpen = false   -- voice activation hears the player speaking: talking as the voice key does (below)
+
+--- Tell the HUD and the page how the player is talking now, if that changed. Either key, or voice activation, opens
+--- the microphone for the people near; the radio key also puts them on the radio — while it is on.
 local function applyTalk()
     local radio = keys.radio.open and RadioState.on == true
-    local on = keys.voice.open or radio
+    local on = keys.voice.open or radio or vadOpen
     if on == talking and radio == onRadio then return end
     local radioChanged = radio ~= onRadio
     talking, onRadio = on, radio
@@ -119,12 +121,13 @@ local function release(which)
     end)
 end
 
---- Dying or logging out mid-sentence ends the sentence, on both keys.
+--- Dying or logging out mid-sentence ends the sentence, on both keys and by voice.
 local function stopTalking()
     for _, k in pairs(keys) do
         k.down, k.open = false, false
         k.gen = k.gen + 1
     end
+    vadOpen = false
     applyTalk()
 end
 
@@ -177,6 +180,37 @@ end
 --- Talking on the radio right now (the bar or the key, while the radio is on).
 function VoiceOnRadio() return onRadio end
 
+-- ---- Voice activation ---------------------------------------------------------------------------
+
+-- Each player's own choice (Config.VoiceActivation lets them, in the pause menu's Settings): the microphone opens by
+-- itself while they speak, as if the voice key were held, and closes a moment after they stop. The page listens
+-- (html/js/vad.js) and says when; this decides, as for a key (a dead player does not talk). The key works as well;
+-- the radio only on its own key. Both choices are kept on this PC only while they differ from the default.
+local MODE_KVP = 'whip_voice:talkMode'
+local SENSITIVITY_KVP = 'whip_voice:vadSensitivity'
+local SENSITIVITY_DEFAULT = 50
+
+local byVoice = Config.VoiceActivation ~= false and GetResourceKvpString(MODE_KVP) == 'voice'
+local sensitivity = math.floor(math.max(0, math.min(100,
+    tonumber(GetResourceKvpString(SENSITIVITY_KVP) or '') or SENSITIVITY_DEFAULT)))
+
+--- What the page listens with: sent with connect, and again on every change.
+local function vadState() return { on = byVoice, sensitivity = sensitivity } end
+
+local function sendVad()
+    local s = vadState()
+    SendNUIMessage({ action = 'vad', on = s.on, sensitivity = s.sensitivity })
+end
+
+RegisterNUICallback('vad', function(d, cb)
+    local on = type(d) == 'table' and d.on == true and byVoice and canTalk()
+    if on ~= vadOpen then
+        vadOpen = on
+        applyTalk()
+    end
+    cb('ok')
+end)
+
 -- ---- Connecting -------------------------------------------------------------------------------
 
 -- Background noise suppression: the player's game takes fans, keyboards and hum out of their microphone before it is
@@ -225,7 +259,8 @@ local function connect()
         joinGen = joinGen + 1
         local gen = joinGen
         SendNUIMessage({ action = 'connect', url = data.url, token = data.token, quality = Config.Quality,
-            noiseSuppression = noiseSuppression(), fullWithin = Config.FullVolumeWithin, radioKbps = Config.Radio and Config.Radio.bitrateKbps,
+            noiseSuppression = noiseSuppression(), vad = vadState(),
+            fullWithin = Config.FullVolumeWithin, radioKbps = Config.Radio and Config.Radio.bitrateKbps,
             -- (The radio's static and distortion travel in its frequencies' sound recipe: server/radio.lua.)
             sound = { headphone3D = (Config.Environment or {}).headphone3D ~= false, sideDb = Config.SideSeparation },
             -- What a sound recipe may be made of (shared/sound_blocks.lua): the page checks with it.
@@ -344,6 +379,40 @@ Whip.playerSetting({
         SendNUIMessage({ action = 'noiseSuppression', on = on })
     end,
 })
+
+-- Voice activation (above): how the microphone opens, and how easily by voice. Not shown when the server's config
+-- keeps everyone on push to talk.
+if Config.VoiceActivation ~= false then
+    Whip.playerSetting({
+        key = 'voice.talkMode', group = 'Chat & voice', type = 'choice', label = 'Microphone opens',
+        help = 'While you hold the talk key, or by itself while you speak. The key works either way; the radio always needs its own key.',
+        options = { { value = 'key', label = 'When you hold the talk key' }, { value = 'voice', label = 'When you speak' } },
+        default = 'key',
+        get = function() return byVoice and 'voice' or 'key' end,
+        set = function(mode)
+            byVoice = mode == 'voice'
+            if byVoice then SetResourceKvp(MODE_KVP, 'voice') else DeleteResourceKvp(MODE_KVP) end
+            if not byVoice and vadOpen then
+                vadOpen = false
+                applyTalk()
+            end
+            sendVad()
+        end,
+    })
+
+    Whip.playerSetting({
+        key = 'voice.vadSensitivity', group = 'Chat & voice', type = 'slider', label = 'Voice activation sensitivity',
+        help = 'For "When you speak": how quietly you can talk and still open your microphone. Higher hears softer speech, and more of the room. The HUD\'s voice light shows when it is open.',
+        min = 0, max = 100, step = 5, unit = '%', default = SENSITIVITY_DEFAULT,
+        get = function() return sensitivity end,
+        set = function(n)
+            sensitivity = math.floor(math.max(0, math.min(100, tonumber(n) or sensitivity)) + 0.5)
+            if sensitivity == SENSITIVITY_DEFAULT then DeleteResourceKvp(SENSITIVITY_KVP)
+            else SetResourceKvp(SENSITIVITY_KVP, tostring(sensitivity)) end
+            sendVad()
+        end,
+    })
+end
 
 local function chatHelp()
     TriggerEvent('chat:addSuggestion', '/voicevolume', 'How loud other players\' voices are', {

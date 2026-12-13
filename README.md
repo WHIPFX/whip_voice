@@ -68,6 +68,11 @@ checksum and starts it. The voice bot, which plays characters' recorded lines, i
 
 Players can rebind these in **Settings > Key Bindings > FiveM**.
 
+To talk without holding a key, set **Microphone opens** to **When you speak** in the pause menu's Settings (Server →
+**Chat & voice**). **Voice activation sensitivity** sets how quietly you can talk and still open the microphone; the HUD's voice
+light shows when it is open. The radio still needs its key. `Config.VoiceActivation = false` keeps everyone on push to
+talk.
+
 On first join, FiveM asks for microphone access. Its prompt only takes the mouse while the **F8** console is open:
 press F8, click **Allow**, then close F8.
 
