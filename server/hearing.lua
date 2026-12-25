@@ -28,7 +28,8 @@ Hearing = {}
 
 local TICK_MS = 250
 local state = {}          -- Audibility's memory between passes
-local sentAllow = {}      -- [speaker src] = the allow list last sent, as a sorted string
+local sentAllow = {}      -- [speaker src] = the allow list last sent, as a sorted string (false: sent, not kept as one)
+local onLine = {}         -- [speaker src] = true: heard on a voice line, last pass
 local sentKbps = {}       -- [speaker src] = the crowd quality last sent (nil = normal)
 local sentRadio = {}      -- [speaker src] = the radio allow list last sent, as a sorted string
 local nodeIds = {}        -- [node key] = the id its listeners know it by (kept to let go of it after it went)
@@ -85,32 +86,57 @@ local function voiceListeners(near, onLines)
     return out
 end
 
+--- Every speaker whose listeners changed is told who may hear them now. One heard only by the people near them is told
+--- when Audibility.step says so (state.changed), so a crowd standing still costs nothing here. One on a voice line has
+--- two lists to put together, so theirs is compared with what was last sent.
 local function sendAllows()
-    local lists = Audibility.allowLists(state)
     local onLines = Audibility.lineAllowLists(state)
     local radio, voice = onLines.radio or {}, onLines.voice or {}
-    local speakers = {}
-    for s in pairs(lists) do speakers[s] = true end
-    for s in pairs(voice) do speakers[s] = true end
-    for s in pairs(radio) do speakers[s] = true end
-    for s in pairs(sentAllow) do speakers[s] = true end
-    for s in pairs(sentRadio) do speakers[s] = true end
-    for s in pairs(speakers) do
-        local ids, key = idsOf(voiceListeners(lists[s], voice[s]))
-        local rids, rkey = idsOf(radio[s])
-        -- (The crowd is the people near: a call adds one listener, never a crowd.)
-        local kbps = Audibility.crowdKbps(#(lists[s] or {}), sentKbps[s])
-        if key ~= (sentAllow[s] or '') or rkey ~= (sentRadio[s] or '') or kbps ~= sentKbps[s] then
-            sentAllow[s] = key ~= '' and key or nil
-            sentRadio[s] = rkey ~= '' and rkey or nil
-            sentKbps[s] = kbps
-            if Voice.players[s] then
-                TriggerClientEvent('whip_voice:client:allow', s, ids, kbps, rids)
-            elseif VoiceBots and VoiceBots.byKey[s] then
-                VoiceBots.allow(s, ids, rids)   -- a bot's lists go to the voice bot service (it has no game)
-            end
+    local heard, heardBy, changed = state.heard or {}, state.heardBy or {}, state.changed or {}
+
+    local function send(s, ids, kbps, rids)
+        sentKbps[s] = kbps
+        if Voice.players[s] then
+            TriggerClientEvent('whip_voice:client:allow', s, ids, kbps, rids)
+        elseif VoiceBots and VoiceBots.byKey[s] then
+            VoiceBots.allow(s, ids, rids)   -- a bot's lists go to the voice bot service (it has no game)
         end
     end
+
+    local lined = {}
+    for _, set in ipairs({ voice, radio, onLine }) do for s in pairs(set) do lined[s] = true end end
+    onLine = {}
+    for s in pairs(lined) do
+        if voice[s] or radio[s] then onLine[s] = true end
+        local near = {}
+        for l in pairs(heard[s] or {}) do near[#near + 1] = l end
+        local ids, key = idsOf(voiceListeners(near, voice[s]))
+        local rids, rkey = idsOf(radio[s])
+        -- (The crowd is the people near: a call adds one listener, never a crowd.)
+        local kbps = Audibility.crowdKbps(#near, sentKbps[s])
+        if sentAllow[s] == false or key ~= (sentAllow[s] or '') or rkey ~= (sentRadio[s] or '') or kbps ~= sentKbps[s] then
+            sentAllow[s] = key ~= '' and key or nil
+            sentRadio[s] = rkey ~= '' and rkey or nil
+            send(s, ids, kbps, rids)
+        end
+    end
+
+    local function tellNear(s, kbps)
+        local ids = {}
+        for l in pairs(heard[s] or {}) do ids[#ids + 1] = idOf(l) end
+        sentAllow[s] = false   -- sent, but not as a string to compare with
+        send(s, ids, kbps, {})
+    end
+    for s, n in pairs(heardBy) do
+        if not lined[s] then
+            local kbps = Audibility.crowdKbps(n, sentKbps[s])
+            if changed[s] or kbps ~= sentKbps[s] then tellNear(s, kbps) end
+        end
+    end
+    for s in pairs(changed) do
+        if not lined[s] and not heardBy[s] then tellNear(s, nil) end   -- nobody hears them any more
+    end
+    state.changed = {}
 end
 
 --- A device on speaker, as the hear list names it: its owner's identity and its line's token (one per
@@ -346,16 +372,11 @@ end
 
 --- A player left or got a new identity: everyone hearing them lets go now, not on the next pass.
 function Hearing.drop(src, identity)
-    for l, set in pairs(state.hears or {}) do
-        if set[src] then
-            set[src] = nil
-            if l ~= src and Voice.players[l] then
-                TriggerClientEvent('whip_voice:client:hear', l, { add = {}, remove = { identity } })
-            end
+    for _, l in ipairs(Audibility.forget(state, src)) do
+        if Voice.players[l] then
+            TriggerClientEvent('whip_voice:client:hear', l, { add = {}, remove = { identity } })
         end
     end
-    if state.hears then state.hears[src] = nil end
-    if state.dist then state.dist[src] = nil end
     -- ...and on every line: their own device, or one on speaker (state.routes holds both, so each
     -- listener is told once). Routes FIRST: most of them are the very tables of state.links
     -- (audibility.lua lineRoutes), so clearing state.links first would leave nothing to tell.
@@ -413,7 +434,7 @@ function Hearing.drop(src, identity)
     end
     if state.spk then state.spk[src] = nil end
     if state.spkDist then state.spkDist[src] = nil end
-    sentAllow[src], sentKbps[src], sentRadio[src] = nil, nil, nil
+    sentAllow[src], sentKbps[src], sentRadio[src], onLine[src] = nil, nil, nil, nil
     sendAllows()
 end
 
