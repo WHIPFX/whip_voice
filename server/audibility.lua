@@ -13,6 +13,7 @@
 -- STAY metres closer, so voices do not flicker.
 -- Only neighbours are compared: the map is cut into squares a little bigger than the furthest voice reach, and each
 -- listener looks at their own square, the eight around it and anyone still connected.
+-- tests/hearing/run.lua holds this pass to the rule above, written out plainly.
 
 Audibility = {
     MARGIN  = 15.0,    -- metres connected ahead of the range
@@ -65,128 +66,275 @@ local function nearestFirst(keys, srcs, vals, n, k)
     end
 end
 
---- One pass.
+--- What the state keeps between passes, made when missing.
+local function memory(state)
+    if state.hears then return end
+    state.hears = {}     -- [listener][speaker] = true while in reach, or the time (ms) the speaker went out of reach while
+                         -- being held
+    state.count = {}     -- [listener] = how many that is
+    state.held = {}      -- [listener] = true while any of them is only held
+    state.heard = {}     -- [speaker][listener] = true: the same, by speaker
+    state.heardBy = {}   -- [speaker] = how many listeners that is
+    state.changed = {}   -- [speaker] = true: their listeners changed (server/hearing.lua tells them, and clears it)
+    state.last = {}      -- [src] = where they were last pass, for the closing speed
+    state.letGo = {}     -- [listener] = { speaker, ... } let go of last pass
+end
+
+--- A listener picked a speaker up (on), or let go of them.
+local function setHeard(state, listener, speaker, on)
+    local by = state.heard[speaker]
+    if on then
+        if not by then by = {}; state.heard[speaker] = by end
+        by[listener] = true
+        state.heardBy[speaker] = (state.heardBy[speaker] or 0) + 1
+    elseif by and by[listener] then
+        by[listener] = nil
+        local n = state.heardBy[speaker] - 1
+        state.heardBy[speaker] = n > 0 and n or nil
+        if n <= 0 then state.heard[speaker] = nil end
+    end
+    state.changed[speaker] = true
+end
+
+--- A player who left or has a new identity: nobody hears them and they hear nobody, from now.
+---@param state table     the same table as Audibility.step's
+---@return table listeners  { listener, ... } who heard them
+function Audibility.forget(state, src)
+    memory(state)
+    local listeners = {}
+    for l in pairs(state.heard[src] or {}) do
+        listeners[#listeners + 1] = l
+        state.hears[l][src] = nil
+        state.count[l] = state.count[l] - 1
+    end
+    for s in pairs(state.hears[src] or {}) do setHeard(state, src, s, false) end
+    for _, t in ipairs({ state.hears, state.count, state.held, state.heard, state.heardBy, state.changed, state.last }) do t[src] = nil end
+    return listeners
+end
+
+--- One pass. A crowd makes tens of thousands of pairs, four times a second, so: the speakers around a square are listed
+--- once for everyone standing in it, nothing is made or kept per pair, and a listener who still hears the same people
+--- keeps their set as it is.
 ---@param players table[] { src, bucket, x, y, z, range (metres), speaks (bool) } — everyone connected
----@param state table     kept between passes: { hears = {}, dist = {}, at = nil } (start with {}).
----                       hears[listener][speaker] = true while in reach, or the time (ms) the speaker
----                       went out of reach while being held.
+---@param state table     kept between passes (start with {}): `memory`, above
 ---@param now number      milliseconds
 ---@return table adds     [listener] = { speaker, ... } newly connected
 ---@return table removes  [listener] = { speaker, ... } no longer connected
 function Audibility.step(players, state, now)
-    state.hears = state.hears or {}
-    state.dist = state.dist or {}
+    memory(state)
     local dt = state.at and math.max(0.05, (now - state.at) / 1000) or nil
     state.at = now
+    local CAP, STAY, MARGIN, LEAD, HOLD = Audibility.CAP, Audibility.STAY, Audibility.MARGIN, Audibility.LEAD, Audibility.HOLD_MS
 
     local adds, removes = {}, {}
-    local present, bySrc = {}, {}
     -- The squares are cut for a normal voice (Config.Ranges, the furthest of them). The few that carry further (a
-    -- megaphone, a lore line's Bonus range) are looked at apart, by every listener, as `far`.
+    -- megaphone, a lore line's Bonus range) are looked at by every listener in their bucket, as `far`.
     local gridReach = Audibility.normalReach()
     local reach, far = 0, {}
     for _, P in ipairs(players) do
-        present[P.src], bySrc[P.src] = true, P
-        if P.speaks then
-            if P.range > gridReach then far[#far + 1] = P
-            elseif P.range > reach then reach = P.range end
-        end
+        if P.speaks and P.range <= gridReach and P.range > reach then reach = P.range end
     end
-
     -- The squares: the furthest a normal voice reaches this pass, plus the margin, plus room for fast cars.
-    local size = reach + Audibility.MARGIN + Audibility.AHEAD
-    local grid = {}
+    local size = reach + MARGIN + Audibility.AHEAD
+
+    -- Where everyone is, and how fast they moved since the last pass (m/s): two players close in on each other no
+    -- faster than both speeds together, so a pair further apart than that allows needs no closing speed worked out.
+    local last, letGo, at, grid = state.last, state.letGo, {}, {}
     for _, P in ipairs(players) do
-        if P.speaks and P.range <= gridReach then
-            local k = square(P.bucket, math.floor(P.x / size), math.floor(P.y / size))
+        local before = last[P.src]
+        local R = { src = P.src, bot = P.bot, bucket = P.bucket, x = P.x, y = P.y, z = P.z, speaks = P.speaks,
+                    base = P.range + MARGIN, far = P.speaks and P.range > gridReach,
+                    gx = math.floor(P.x / size), gy = math.floor(P.y / size), before = before,
+                    speed = before and dt and dist(P, before) / dt * LEAD or 0.0 }
+        at[P.src] = R
+        if R.far then
+            far[#far + 1] = R
+        elseif R.speaks then
+            local k = square(R.bucket, R.gx, R.gy)
             local cell = grid[k]
             if not cell then cell = {}; grid[k] = cell end
-            cell[#cell + 1] = P
+            cell[#cell + 1] = R
         end
     end
 
-    local CAP, STAY, MARGIN, LEAD, HOLD = Audibility.CAP, Audibility.STAY, Audibility.MARGIN, Audibility.LEAD, Audibility.HOLD_MS
-    -- Who is near the listener being worked out, in three lists kept side by side (reused for every
-    -- listener: a crowd makes tens of thousands of these a pass, so nothing new is made per pair).
+    --- Whether a pair was looked at last pass: connected then, let go of then, or in reach of each other's squares.
+    local function compared(l, s, connected)
+        if connected then return true end
+        if not s.speaks or s.bucket ~= l.bucket then return false end
+        if s.far or (math.abs(s.gx - l.gx) <= 1 and math.abs(s.gy - l.gy) <= 1) then return true end
+        for _, src in ipairs(letGo[l.src] or {}) do if src == s.src then return true end end
+        return false
+    end
+
+    --- How fast a pair is closing in (m/s), 0 when they were not looked at last pass.
+    local function closing(L, S, d, connected)
+        local l, s = L.before, S.before
+        if not (dt and l and s and compared(l, s, connected)) then return 0.0 end
+        return math.max(0.0, (dist(l, s) - d) / dt)
+    end
+
+    -- [square] = the speakers a listener in it looks at, side by side: their square, the eight around it and `far`
+    local around = {}
+    local function speakersAround(L)
+        local k = square(L.bucket, L.gx, L.gy)
+        local A = around[k]
+        if A then return A end
+        local n = 0
+        A = { who = {}, src = {}, x = {}, y = {}, z = {}, base = {}, base2 = {}, speed = {} }
+        local function add(S)
+            n = n + 1
+            A.who[n], A.src[n], A.x[n], A.y[n], A.z[n] = S, S.src, S.x, S.y, S.z
+            A.base[n], A.base2[n], A.speed[n] = S.base, S.base * S.base, S.speed
+        end
+        for x = L.gx - 1, L.gx + 1 do
+            for y = L.gy - 1, L.gy + 1 do
+                for _, S in ipairs(grid[square(L.bucket, x, y)] or {}) do add(S) end
+            end
+        end
+        for _, S in ipairs(far) do if S.bucket == L.bucket then add(S) end end
+        A.n = n
+        around[k] = A
+        return A
+    end
+
+    -- Who is in reach of the listener being worked out, in three lists kept side by side (reused for every listener).
     local nearSrc, nearKey, nearVal = {}, {}, {}
-    for _, L in ipairs(players) do
+    for _, P in ipairs(players) do
+        local L = at[P.src]
         -- A world voice (a bot: a lore character) only talks; it never hears anyone.
         if L.bot then goto nextListener end
-        local had = state.hears[L.src] or {}
-        local prevDist = state.dist[L.src] or {}
-        local nextDist = {}
-        local mark = {}   -- stamped on each speaker looked at, so nobody is looked at twice
-        local n = 0
-
-        local function consider(S)
-            if S.seenBy == mark then return end
-            S.seenBy = mark
-            if S.src == L.src or S.bucket ~= L.bucket or not S.speaks then return end
-            local d = dist(L, S)
-            nextDist[S.src] = d
-            local closing = 0.0
-            if dt and prevDist[S.src] then closing = math.max(0.0, (prevDist[S.src] - d) / dt) end
-            local cur = had[S.src]
-            local val               -- true = in reach; a number = held since that time
-            if d <= S.range + MARGIN + closing * LEAD then
-                val = true
-            elseif cur then
-                if d <= S.range + MARGIN then
-                    val = true
-                else
-                    local since = cur == true and now or cur
-                    if now - since < HOLD then val = since end
+        local me, lx, ly, lz, lspeed, moved = L.src, L.x, L.y, L.z, L.speed, L.before ~= nil
+        local had, hadN = state.hears[me], state.count[me] or 0
+        if not had then had = {}; state.hears[me] = had end
+        local A = speakersAround(L)
+        local SRC, X, Y, Z, BASE, BASE2, SPEED = A.src, A.x, A.y, A.z, A.base, A.base2, A.speed
+        -- How near, for the CAP: one already connected counts STAY metres nearer. `kept` are those, the furthest of them
+        -- at `keptKey`; the nearest newcomer is at `newKey`.
+        local n, kept, keptKey, newKey = 0, 0, -math.huge, math.huge
+        for i = 1, A.n do
+            local dx, dy, dz = lx - X[i], ly - Y[i], lz - Z[i]
+            local d2 = dx * dx + dy * dy + dz * dz
+            local inReach = d2 <= BASE2[i]
+            if not inReach and moved then
+                local most = BASE[i] + lspeed + SPEED[i] + 0.001
+                if d2 <= most * most then
+                    local d = d2 ^ 0.5
+                    inReach = d <= BASE[i] + closing(L, A.who[i], d, had[SRC[i]] ~= nil) * LEAD
                 end
             end
-            if val then
+            if inReach and SRC[i] ~= me then
+                local s, key = SRC[i], d2 ^ 0.5
                 n = n + 1
-                -- How near, for the CAP: one already connected counts STAY metres nearer.
-                nearSrc[n], nearKey[n], nearVal[n] = S.src, cur and d - STAY or d, val
+                if had[s] then
+                    key = key - STAY
+                    kept = kept + 1
+                    if key > keptKey then keptKey = key end
+                elseif key < newKey then
+                    newKey = key
+                end
+                nearSrc[n], nearKey[n], nearVal[n] = s, key, true
             end
         end
 
-        local gx, gy = math.floor(L.x / size), math.floor(L.y / size)
-        for x = gx - 1, gx + 1 do
-            for y = gy - 1, gy + 1 do
-                local cell = grid[square(L.bucket, x, y)]
-                if cell then for i = 1, #cell do consider(cell[i]) end end
+        -- The same people as last pass, all of them in reach: nothing to do. (Over the CAP, when no newcomer is nearer.)
+        local whole = kept == hadN and not state.held[me]
+        if whole and (n == hadN or (hadN == CAP and newKey >= keptKey)) then goto nextListener end
+
+        -- A full set, and newcomers nearer than the furthest of it: only those between the nearest newcomer and the
+        -- furthest connected can change places. The nearest of them have the places the connected ones among them had.
+        if whole and hadN == CAP then
+            local m, places = 0, 0
+            for i = 1, n do
+                local key = nearKey[i]
+                if key >= newKey and key <= keptKey then
+                    m = m + 1
+                    nearSrc[m], nearKey[m] = nearSrc[i], key
+                    if had[nearSrc[m]] then places = places + 1 end
+                end
             end
+            nearestFirst(nearKey, nearSrc, nearVal, m, places)
+            for i = 1, m do
+                local s = nearSrc[i]
+                if i <= places and not had[s] then
+                    had[s] = true
+                    adds[me] = adds[me] or {}
+                    table.insert(adds[me], s)
+                    setHeard(state, me, s, true)
+                elseif i > places and had[s] then
+                    had[s] = nil
+                    removes[me] = removes[me] or {}
+                    table.insert(removes[me], s)
+                    setHeard(state, me, s, false)
+                end
+            end
+            goto nextListener
         end
-        -- The voices that carry further than a square: each looked at by every listener (there are only ever a few)
-        for i = 1, #far do consider(far[i]) end
-        -- Anyone still connected is looked at wherever they are (driving off: held for HOLD_MS).
-        for s in pairs(had) do
-            local S = bySrc[s]
-            if S then consider(S) end
+
+        -- Someone connected is out of reach (driving off): looked at wherever they are, and held for HOLD_MS.
+        local held = nil
+        if kept < hadN then
+            for s, cur in pairs(had) do
+                local S = at[s]
+                if S and S.speaks and S.bucket == L.bucket then
+                    local d = dist(L, S)
+                    if d * d > S.base * S.base then
+                        if d <= S.base + closing(L, S, d, true) * LEAD then
+                            -- (In reach; counted above unless they are squares away.)
+                            if not S.far and (math.abs(S.gx - L.gx) > 1 or math.abs(S.gy - L.gy) > 1) then
+                                n = n + 1
+                                nearSrc[n], nearKey[n], nearVal[n] = s, d - STAY, true
+                            end
+                        else
+                            local since = cur == true and now or cur
+                            if now - since < HOLD then
+                                n = n + 1
+                                nearSrc[n], nearKey[n], nearVal[n] = s, d - STAY, since
+                            end
+                        end
+                    end
+                end
+            end
         end
 
         -- More in earshot than CAP: the nearest, connected ones first by STAY metres.
-        if n > CAP then nearestFirst(nearKey, nearSrc, nearVal, n, CAP) end
+        if n > CAP then nearestFirst(nearKey, nearSrc, nearVal, n, CAP); n = CAP end
         local now_ = {}
-        for i = 1, math.min(n, CAP) do now_[nearSrc[i]] = nearVal[i] end
-
-        for s in pairs(now_) do
-            if not had[s] then adds[L.src] = adds[L.src] or {}; table.insert(adds[L.src], s) end
+        for i = 1, n do
+            local s, val = nearSrc[i], nearVal[i]
+            now_[s] = val
+            if val ~= true then held = true end
+            if not had[s] then
+                adds[me] = adds[me] or {}
+                table.insert(adds[me], s)
+                setHeard(state, me, s, true)
+            end
         end
         for s in pairs(had) do
-            if not now_[s] then removes[L.src] = removes[L.src] or {}; table.insert(removes[L.src], s) end
+            if not now_[s] then
+                removes[me] = removes[me] or {}
+                table.insert(removes[me], s)
+                setHeard(state, me, s, false)
+            end
         end
-        state.hears[L.src] = now_
-        state.dist[L.src] = nextDist
+        state.hears[me], state.count[me], state.held[me] = now_, n, held
         ::nextListener::
     end
 
     -- A listener who is no longer in the list at all (left, logged out, lost their connection)
     -- keeps nothing.
     for l, had in pairs(state.hears) do
-        if not present[l] then
-            state.hears[l] = nil
-            state.dist[l] = nil
+        if not at[l] then
             local gone = {}
-            for s in pairs(had) do gone[#gone + 1] = s end
+            for s in pairs(had) do
+                gone[#gone + 1] = s
+                setHeard(state, l, s, false)
+            end
+            state.hears[l], state.count[l], state.held[l] = nil, nil, nil
             if #gone > 0 then removes[l] = gone end
         end
     end
+    for _, R in pairs(at) do R.before = nil end   -- (or every pass would hold on to the one before it)
+    state.last, state.letGo = at, removes
     return adds, removes
 end
 
@@ -626,16 +774,4 @@ function Audibility.crowdKbps(count, current)
         end
     end
     return want
-end
-
---- Who may hear each speaker: the inverse of state.hears. [speaker] = { listener, ... }
-function Audibility.allowLists(state)
-    local out = {}
-    for l, set in pairs(state.hears or {}) do
-        for s in pairs(set) do
-            out[s] = out[s] or {}
-            table.insert(out[s], l)
-        end
-    end
-    return out
 end
