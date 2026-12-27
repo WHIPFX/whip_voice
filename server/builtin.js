@@ -630,7 +630,7 @@ function botConfig(s, opts, token) {
         listen: `127.0.0.1:${s.botPort}`,
         token,
         maxCalls: num(o.maxCalls, 1, 200, 30),
-        audioLinks: links && links.length ? links : ['https://r2.fivemanage.com/'],
+        audioLinks: links && links.length ? links : ['https://r2.fivemanage.com/', 'https://files.arksercdn.com/'],
         maxSeconds: num(o.maxSeconds, 1, 600, 120),
         maxBytes: Math.round(num(o.maxMB, 0.1, 64, 15) * 1024 * 1024),
         cacheBytes: 200 * 1024 * 1024,

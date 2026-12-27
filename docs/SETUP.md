@@ -128,7 +128,7 @@ Changed the ports? Open those instead: `"Open voice ports.bat" -Udp 7982-7993 -T
 | FiveM's own voice (Mumble) is on | server.cfg has no `set mumble_disableServer true`, so players also talk over FiveM Legacy's Mumble voice | Add the line (WHIP's Legacy recipe writes it) and restart the server |
 | FiveM's own voice is on (server.cfg has voice_internal ...) | Enhanced: server.cfg turns FiveM's own voice on, so players also talk over it | Take the `voice_internal` or `voice_external_connect` line out and restart the server |
 | can hear but not talk | That player's game has no microphone: FiveM's box unanswered, or refused | They open F8 and click Allow in the box; refused earlier, they allow it in FiveM's settings and reconnect |
-| A Phone Call card: "only links starting with ... are accepted" | The recording is not on Fivemanage | Put the file in a resource and use `@resource/file.ogg` (below), upload it to Fivemanage, or add the site to `Config.VoiceBot.audioLinks` |
+| A Phone Call card: "only links starting with ... are accepted" | The recording's site isn't allowed | Put the file in a resource and use `@resource/file.ogg` (below), upload it to Fivemanage or Arkser, or add the site to `Config.VoiceBot.audioLinks` |
 | A Phone Call card: "there is no ..." / "cannot be read" | The `@resource/...` file is not where it says | Check the path inside the resource |
 | A Phone Call card: "not a recording this can read" | The recording is not mp3, ogg (Vorbis or Opus) or wav: an m4a or FLAC file, say | Save it as ogg or mp3 and use that |
 
@@ -179,7 +179,7 @@ Without it, voice works and lore characters can't phone.
    { "listen": "127.0.0.1:7899", "token": "<random letters and digits>" }
    ```
 
-   Optional: `maxCalls` (30), `audioLinks` (`["https://r2.fivemanage.com/"]`: the sites recordings may come from;
+   Optional: `maxCalls` (30), `audioLinks` (`["https://r2.fivemanage.com/", "https://files.arksercdn.com/"]`: the sites recordings may come from;
    only sites you trust), `maxSeconds` (120) and `maxBytes` (15 MB).
 3. Start it with `node bot.mjs` and keep it running (as a Windows service with NSSM, or with systemd on Linux).
 4. In server.cfg, with plain `set`: `set whip_voicebot_token "<the same token>"`, and `whip_voicebot_url` if it

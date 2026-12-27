@@ -100,7 +100,7 @@ Config.Radio = {
 -- speaker that was out back to whoever put it down (their pockets, or at their feet if full).
 Config.Speaker = {
     model        = 'ba_prop_battle_club_speaker_small',   -- what it looks like
-    links        = { 'https://r2.fivemanage.com/' },       -- the only links it plays: where your songs are uploaded
+    links        = { 'https://r2.fivemanage.com/', 'https://files.arksercdn.com/' }, -- where songs are uploaded
     volume       = 100,   -- a new speaker's volume, % (0-200)
     range        = 30,    -- a new speaker's range, metres
     maxRange     = 300,   -- the furthest a player may set one to carry, metres (300 at most)
@@ -188,9 +188,10 @@ Config.VoiceBot = {
 
     -- The built-in voice bot's settings (restart whip_voice after a change):
     maxCalls   = 30,                                -- calls it plays at once
-    audioLinks = { 'https://r2.fivemanage.com/' },  -- the sites recordings may come from (the start of their links).
-                                                    -- Only sites you trust: it downloads whatever a card links to there.
-                                                    -- Files a resource ships ('@my_story/audio/line.ogg') always work.
+    -- The sites recordings may come from (the start of their links).
+    -- Only sites you trust: it downloads whatever a card links to there.
+    -- Files a resource ships ('@my_story/audio/line.ogg') always work.
+    audioLinks = { 'https://r2.fivemanage.com/', 'https://files.arksercdn.com/' },
     maxSeconds = 120,                               -- the longest recording, in seconds
     maxMB      = 15,                                -- the biggest recording file, in MB
 }
