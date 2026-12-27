@@ -112,7 +112,7 @@ local function actionFor(v)
                 end,
                 onSelect = function(ctx)
                     if not cur() then return ctx.refuse('That speaker is gone') end
-                    local links = S.links or { 'https://r2.fivemanage.com/' }
+                    local links = S.links or { 'https://r2.fivemanage.com/', 'https://files.arksercdn.com/' }
                     -- Typed into the prompt as its volume is (a capsule on a keyboard, where a link pastes; the
                     -- on-screen keyboard on a pad), as text: a link is not a number. The server checks it.
                     ctx.beginInput({

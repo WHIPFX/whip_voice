@@ -29,7 +29,7 @@
 // LIKE A PLAYER'S VOICE (whip_voice/html/js/voice.js): the track is called 'voice', it allows nobody until the server
 // says who, and it is muted except while it plays (the games mix a voice only while it is unmuted, as push-to-talk).
 //
-// RECORDINGS come only from the link starts in config.json (`audioLinks`, Fivemanage by default), a plain address
+// RECORDINGS come only from the link starts in config.json (`audioLinks`, Fivemanage and Arkser by default), a plain address
 // after it, no redirects, or from an mp3/ogg/wav file on this machine that a FiveM resource ships ("file:<path>",
 // whip_voice's "@resource/path"). Either way it is mp3, Ogg Vorbis, Ogg Opus or wav (DECODERS below). At most
 // `maxBytes` and `maxSeconds`, or for music (a speaker's song) `musicBytes` and `musicSeconds`. Each one is read once
@@ -87,7 +87,7 @@ function loadConfig() {
         console.error('[voicebot] config.json needs a token of 24 characters or more');
         process.exit(1);
     }
-    const links = (Array.isArray(c.audioLinks) ? c.audioLinks : ['https://r2.fivemanage.com/'])
+    const links = (Array.isArray(c.audioLinks) ? c.audioLinks : ['https://r2.fivemanage.com/', 'https://files.arksercdn.com/'])
         .filter((s) => typeof s === 'string' && /^https:\/\/[A-Za-z0-9-]+\.[A-Za-z0-9.-]+(:\d{1,5})?\/[A-Za-z0-9\-._/]*$/.test(s));
     return {
         host, port: Number(port) || 7899, token: c.token,
